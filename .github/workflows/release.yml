@@ -1,0 +1,51 @@
+name: Build & Release RAMForge
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust unit tests
+        run: cargo test
+
+      - name: Build optimized release binary
+        run: cargo build --release
+
+      - name: Copy RAMForge.exe
+        shell: pwsh
+        run: Copy-Item -Force target\release\ramforge.exe RAMForge.exe
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAMForge-Windows-x64
+          path: |
+            RAMForge.exe
+            run.bat
+            run_admin.bat
+
+      - name: Create GitHub Release (on tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            RAMForge.exe
+            run.bat
+            run_admin.bat
+          generate_release_notes: true

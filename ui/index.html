@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAMForge — Kernel Memory Cleaner | by dbarya</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Floating Mini HUD Overlay (Always-on-Top Draggable Pill) -->
+  <div id="floatingHudBar" class="floating-hud-bar" aria-label="Floating Mini HUD Overlay">
+    <div id="hudDragHandle" class="hud-drag mono" title="Drag Mini HUD">
+      <span class="hud-dot"></span>
+      <span>CPU <strong id="hudCpu">0%</strong></span>
+      <span>RAM <strong id="hudRam">0%</strong></span>
+      <span>T <strong id="hudTemp">--°</strong></span>
+      <span>P <strong id="hudPing">--ms</strong></span>
+    </div>
+    <div class="hud-actions">
+      <button id="btnHudClean" class="hud-btn hud-btn-accent" type="button" title="Smart Clean">Clean</button>
+      <button id="btnHudExpand" class="hud-btn" type="button" title="Restore Full Window">Expand</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group boot-reveal" style="--boot-d:0ms">
+        <img src="logo.png" class="brand-logo" alt="RAMForge Logo" width="34" height="34" />
+        <div class="brand-text">
+          <h1 class="page-title" id="headerTitle">Overview</h1>
+          <span class="brand-tag">RAMForge • by dbarya</span>
+        </div>
+      </div>
+
+      <div id="topbarSpark" class="topbar-spark mono" aria-label="Live System Telemetry">
+        <span>CPU <strong id="tbCpu">0%</strong></span>
+        <span>RAM <strong id="tbRam">0%</strong></span>
+        <span>DISK <strong id="tbDisk">0 MB/s</strong></span>
+        <span>VRAM <strong id="tbGpu">0%</strong></span>
+        <span>PING <strong id="tbPing">-- ms</strong></span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnAdminStatus" class="status-pill pill-amber" type="button" title="Privilege Mode">
+          <span class="pill-dot" aria-hidden="true"></span>
+          <span id="adminStatusLabel">Standard</span>
+        </button>
+
+        <button id="btnThemeToggle" class="circle-btn" type="button" title="Switch Light / Dark Theme" aria-label="Switch Theme">
+          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <button id="btnHudToggle" class="pill-action btn-xs" type="button" title="Floating Always-on-Top Mini HUD Pill">HUD</button>
+
+        <button id="btnCompact" class="avatar-pill" type="button" title="Toggle Wide / Portrait View">
+          <span class="avatar-circle">db</span>
+          <span id="compactLabel">Portrait</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Canvas -->
+    <main class="viewport">
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="bento-grid">
+          <div class="bento-col">
+            <!-- Primary Memory Node Card (with Clean Wave FX, Shockwave & Optional 60fps Particles) -->
+            <article id="memoryHeroCard" class="white-card fade-up boot-reveal" style="--delay:0ms;--boot-d:60ms">
+              <canvas id="heroParticles" class="hero-particles" aria-hidden="true"></canvas>
+              <div class="clean-wave-overlay" id="cleanWaveOverlay" aria-hidden="true"></div>
+              <div class="shockwave-ring" id="shockwaveRing" aria-hidden="true"></div>
+
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Windows Kernel Memory</h2>
+                  <p class="node-sub mono" id="nodeSpecs">0 GB Physical • 0 Processes</p>
+                </div>
+                <div class="row-actions">
+                  <button id="btnParticleToggle" class="pill-action btn-xs" type="button" title="Toggle 60fps Background Particle Stream">FX</button>
+                  <span id="healthScorePill" class="status-pill pill-mint mono" title="System Memory Integrity Score (0–100)">100 • A+</span>
+                  <span id="spikePill" class="status-pill pill-mint" title="Predictive RAM Spike Shield">
+                    <span class="pill-dot"></span>
+                    <span id="spikeText">Stable</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- 3 Semi-Circular Arc Gauges with Liquid Mercury Comet Tips -->
+              <div class="arc-grid">
+                <div class="arc-item">
+                  <div class="arc-box">
+                    <svg class="arc-svg" viewBox="0 0 120 70" aria-hidden="true">
+                      <path class="arc-track" d="M 16 60 A 44 44 0 1 1 104 60" />
+                      <path id="arcActive" class="arc-fill arc-red" d="M 16 60 A 44 44 0 1 1 104 60" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+                      <circle id="tipActive" class="arc-tip arc-tip-red" cx="16" cy="60" r="4.2" />
+                    </svg>
+                    <div class="arc-overlay">
+                      <strong id="valActivePct" class="arc-val mono">0%</strong>
+                      <span class="arc-lbl">Active</span>
+                    </div>
+                  </div>
+                  <span id="valActiveSub" class="arc-sub mono">0 GB</span>
+                </div>
+
+                <div class="arc-item">
+                  <div class="arc-box">
+                    <svg class="arc-svg" viewBox="0 0 120 70" aria-hidden="true">
+                      <path class="arc-track" d="M 16 60 A 44 44 0 1 1 104 60" />
+                      <path id="arcStandby" class="arc-fill arc-amber" d="M 16 60 A 44 44 0 1 1 104 60" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+                      <circle id="tipStandby" class="arc-tip arc-tip-amber" cx="16" cy="60" r="4.2" />
+                    </svg>
+                    <div class="arc-overlay">
+                      <strong id="valStandbyPct" class="arc-val mono">0%</strong>
+                      <span class="arc-lbl">Standby</span>
+                    </div>
+                  </div>
+                  <span id="valStandbySub" class="arc-sub mono">0 GB</span>
+                </div>
+
+                <div class="arc-item">
+                  <div class="arc-box">
+                    <svg class="arc-svg" viewBox="0 0 120 70" aria-hidden="true">
+                      <path class="arc-track" d="M 16 60 A 44 44 0 1 1 104 60" />
+                      <path id="arcFree" class="arc-fill arc-violet" d="M 16 60 A 44 44 0 1 1 104 60" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+                      <circle id="tipFree" class="arc-tip arc-tip-violet" cx="16" cy="60" r="4.2" />
+                    </svg>
+                    <div class="arc-overlay">
+                      <strong id="valFreeGb" class="arc-val mono">0 GB</strong>
+                      <span class="arc-lbl">Available</span>
+                    </div>
+                  </div>
+                  <span id="valModifiedSub" class="arc-sub mono">Mod: 0 MB</span>
+                </div>
+              </div>
+
+              <!-- 4 Pill Action Buttons -->
+              <div class="card-actions-4">
+                <button id="btnSmartClean" class="pill-action pill-action-dark" type="button" title="Ctrl+Shift+C">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"></path></svg>
+                  <span>Optimize</span>
+                </button>
+                <button id="btnGamingBoost" class="pill-action" type="button" title="Purge + Trim + DNS + 0.5ms Timer">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  <span>Boost</span>
+                </button>
+                <button id="btnKillHang" class="pill-action pill-action-danger" type="button" title='taskkill.exe /F /FI "STATUS eq NOT RESPONDING"'>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                  <span>Kill Hang</span>
+                </button>
+                <button id="btnOpenKernelDrawer" class="pill-action" type="button">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                  <span>Inspect</span>
+                </button>
+              </div>
+
+              <!-- Smart Auto-Diagnoser Quick Trigger -->
+              <button id="btnDiagnose" class="diagnose-strip" type="button">
+                <span>Why is my RAM full? <strong>Run Smart Diagnosis</strong></span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </article>
+
+            <!-- RAMMap Kernel Purge + Live Telemetry Chips -->
+            <article class="white-card fade-up" style="--delay:70ms">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">RAMMap Kernel Purge</h2>
+                  <p class="node-sub" style="display:flex;align-items:center;gap:6px">Reclaimed <span id="sessionReclaimed" class="flip-counter mono">0 MB</span></p>
+                </div>
+                <label class="status-pill pill-lavender toggle-pill">
+                  <input type="checkbox" id="chkRespectWhitelist" checked />
+                  <span>Whitelist</span>
+                </label>
+              </div>
+
+              <div class="alloc-bar">
+                <div id="barActive" class="seg seg-red" style="width:0%"></div>
+                <div id="barStandby" class="seg seg-amber" style="width:0%"></div>
+                <div id="barModified" class="seg seg-rose" style="width:0%"></div>
+                <div id="barFree" class="seg seg-violet" style="width:0%"></div>
+              </div>
+
+              <!-- Live Physical RAM Dot-Grid Matrix (120 cells = 15x8) + Wave Mode Selector -->
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <span style="font-size:10.5px;color:var(--text-muted);font-weight:600">Physical RAM Matrix</span>
+                <div class="seg-toggle" style="padding:2px" role="group" aria-label="Matrix Wave Mode">
+                  <button class="seg-btn active" data-mx-mode="flat" style="padding:2px 7px;font-size:10px" type="button">Flat</button>
+                  <button class="seg-btn" data-mx-mode="radar" style="padding:2px 7px;font-size:10px" type="button">Radar</button>
+                  <button class="seg-btn" data-mx-mode="pulse" style="padding:2px 7px;font-size:10px" type="button">Pulse</button>
+                </div>
+              </div>
+              <div id="ramMatrix" class="ram-matrix" aria-label="Physical RAM Dot-Grid Heatmap"></div>
+
+              <!-- Live Standby Priority Waterfall Bars (P0..P7) -->
+              <div class="waterfall-wrap" aria-label="Live Standby Priority Waterfall">
+                <div class="waterfall-head">
+                  <span>Standby Priority Waterfall (P0–P7)</span>
+                  <span id="waterfallTotal" class="mono">0 MB</span>
+                </div>
+                <div id="standbyWaterfall" class="waterfall-bars"></div>
+              </div>
+
+              <div class="purge-pills">
+                <button class="pill-action" data-empty="empty_working_sets" type="button">Working Sets</button>
+                <button class="pill-action" data-empty="empty_system_working_set" type="button" title="Double-Flush System File Cache + NT System Working Set (81)">System Cache</button>
+                <button class="pill-action" data-empty="empty_modified" type="button">Modified List</button>
+                <button class="pill-action" data-empty="empty_standby" type="button">Standby All</button>
+                <button class="pill-action" data-empty="empty_priority0_standby" type="button">Priority 0</button>
+                <button class="pill-action" data-empty="combine_memory" type="button" title="Deduplicate identical physical RAM pages via NtSetSystemInformation(130)">Combine RAM</button>
+              </div>
+
+              <!-- Compact Telemetry Strip: GPU VRAM / Pagefile / Compression -->
+              <div class="mini-telemetry-grid">
+                <div class="mini-tile">
+                  <span class="mini-tile-lbl">GPU VRAM</span>
+                  <strong id="miniGpu" class="mono">--</strong>
+                </div>
+                <div class="mini-tile">
+                  <span class="mini-tile-lbl">Pagefile</span>
+                  <strong id="miniPagefile" class="mono">0%</strong>
+                </div>
+                <div class="mini-tile">
+                  <span class="mini-tile-lbl">Compressed</span>
+                  <strong id="miniCompress" class="mono">0 MB</strong>
+                </div>
+              </div>
+
+              <div class="spark-wrap">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--text-muted);margin-bottom:4px">
+                  <span>Session Reclaim Timeline</span>
+                  <span id="sparkPeakLabel" class="mono">Peak: --</span>
+                </div>
+                <svg id="telemetryChart" viewBox="0 0 480 62" preserveAspectRatio="none" aria-label="Live memory trend & reclaim timeline"></svg>
+              </div>
+            </article>
+          </div>
+
+          <!-- Right Column: 2D Memory Map + Live Activity Feed -->
+          <div class="bento-col">
+            <!-- Compact 2D Memory Map Preview -->
+            <article class="white-card fade-up" style="--delay:45ms">
+              <div class="card-head" style="margin-bottom:10px">
+                <div>
+                  <h2 class="node-title">2D Memory Map</h2>
+                  <p class="node-sub">Tap any app block to trim instantly</p>
+                </div>
+                <button id="btnOpenFullMap" class="status-pill pill-lavender" type="button">Full Map</button>
+              </div>
+              <div id="homeTreemap" class="home-treemap"></div>
+            </article>
+
+            <div class="activity-header">
+              <h2 class="activity-title">Live activity</h2>
+              <div class="activity-filters" role="tablist" aria-label="Filter activity">
+                <button class="filter-link active" data-log-filter="all" type="button">All</button>
+                <button class="filter-link" data-log-filter="success" type="button">Success</button>
+                <button class="filter-link" data-log-filter="needs_admin" type="button">Admin Req</button>
+              </div>
+            </div>
+            <div id="liveActivityList" class="activity-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PROCESSES (Grouped / Flat + Freeze + E-Core + Safety Guard) -->
+      <section id="tab-processes" class="tab-panel">
+        <article class="white-card">
+          <div class="toolbar">
+            <div class="search-field">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input id="procSearch" type="search" placeholder="Search process or PID..." aria-label="Search processes" />
+            </div>
+            <div class="toolbar-actions">
+              <div class="seg-toggle" role="group" aria-label="Process View Mode">
+                <button id="btnViewGrouped" class="seg-btn active" type="button">Grouped</button>
+                <button id="btnViewFlat" class="seg-btn" type="button">Flat</button>
+                <button id="btnViewTree" class="seg-btn" type="button">Tree</button>
+              </div>
+              <label class="toggle-inline">
+                <input type="checkbox" id="chkOnlyGhosts" />
+                <span>Ghosts <strong id="ghostCount" class="mono">0</strong></span>
+              </label>
+              <label class="toggle-inline">
+                <input type="checkbox" id="chkOnlyWhitelisted" />
+                <span>Shielded</span>
+              </label>
+              <button id="btnRefreshProcs" class="pill-action btn-xs" type="button">Refresh</button>
+            </div>
+          </div>
+
+          <div id="procBatchBar" class="batch-bar" hidden>
+            <span class="mono"><strong id="procBatchCount">0</strong> selected</span>
+            <div class="row-actions">
+              <button id="btnBatchTrim" class="pill-action btn-xs" type="button">Batch Trim</button>
+              <button id="btnBatchEco" class="pill-action btn-xs" type="button">Batch Eco</button>
+              <button id="btnBatchFreeze" class="pill-action btn-xs" type="button">Batch Freeze</button>
+              <button id="btnBatchKill" class="pill-action pill-action-danger btn-xs" type="button">Batch Kill</button>
+              <button id="btnBatchClear" class="pill-action btn-xs" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="proc-list" id="procList"></div>
+        </article>
+      </section>
+
+      <!-- TAB 3: STARTUP, GHOST ANOMALY HUNTER & ALL PC SERVICES -->
+      <section id="tab-startup" class="tab-panel">
+        <div class="subtab-bar subtab-3" role="tablist" aria-label="Startup Suite Subtabs">
+          <button class="subtab-btn active" data-st-tab="apps" type="button">Startup Apps</button>
+          <button class="subtab-btn" data-st-tab="ghosts" type="button">Ghost Hunter <span id="ghostBadgeCount" class="mono">0</span></button>
+          <button class="subtab-btn" data-st-tab="services" type="button">All Services <span id="svcBadgeCount" class="mono">0</span></button>
+        </div>
+
+        <!-- Subtab A: Ultra-Detailed Startup Apps -->
+        <div id="st-panel-apps" class="st-panel active">
+          <article class="white-card">
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">Startup Apps Manager</h2>
+                <p class="node-sub mono" id="startupSub">Scanning HKCU/HKLM Run, Task Scheduler &amp; MSIX...</p>
+              </div>
+              <div class="row-actions">
+                <button id="btnStartupBackup" class="pill-action btn-xs" type="button" title="Backup current Startup states to JSON">Backup</button>
+                <button id="btnStartupRestore" class="pill-action btn-xs" type="button" title="Restore Startup states from last backup">Restore</button>
+                <button id="btnRefreshStartup" class="pill-action btn-xs" type="button">Refresh</button>
+              </div>
+            </div>
+            <!-- Startup Boot Impact Timeline Bar -->
+            <div id="startupBootTimeline" class="boot-timeline-wrap"></div>
+            <div id="startupBatchBar" class="batch-bar" hidden>
+              <span class="mono"><strong id="stBatchCount">0</strong> selected</span>
+              <div class="row-actions">
+                <button id="btnStBatchDisable" class="pill-action pill-action-danger btn-xs" type="button">Batch Disable</button>
+                <button id="btnStBatchEnable" class="pill-action btn-xs" type="button">Batch Enable</button>
+                <button id="btnStBatchClear" class="pill-action btn-xs" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="toolbar" style="margin-bottom:10px">
+              <div class="search-field">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input id="startupSearch" type="search" placeholder="Search startup app, exe, command, or registry key..." aria-label="Search startup apps" />
+              </div>
+              <div class="toolbar-actions">
+                <div class="seg-toggle" role="group" aria-label="Startup Filter">
+                  <button class="seg-btn active" data-st-filter="all" type="button">All</button>
+                  <button class="seg-btn" data-st-filter="running" type="button">Running</button>
+                  <button class="seg-btn" data-st-filter="enabled" type="button">Enabled</button>
+                </div>
+              </div>
+            </div>
+            <div id="startupAppsList" class="proc-list"></div>
+          </article>
+        </div>
+
+        <!-- Subtab B: Ghost & Anomaly Hunter (Unknown / Unsigned / Hidden / Orphan Apps & Services) -->
+        <div id="st-panel-ghosts" class="st-panel">
+          <article id="ghostCard" class="white-card ghost-radar-host">
+            <div id="ghostRadarOverlay" class="ghost-radar-overlay" aria-hidden="true">
+              <div class="radar-ring r1"></div>
+              <div class="radar-ring r2"></div>
+              <div class="radar-beam"></div>
+              <span class="radar-label mono">DEEP SCANNING PROCESSES, STARTUP &amp; SERVICES...</span>
+            </div>
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">Ghost &amp; Anomaly Hunter</h2>
+                <p class="node-sub mono" id="ghostSub">Detects unsigned Temp/AppData binaries, missing files, hidden sockets &amp; LOLBins</p>
+              </div>
+              <button id="btnScanGhosts" class="pill-action pill-action-dark btn-xs" type="button">Deep Scan</button>
+            </div>
+            <div id="ghostAnomalyList" class="proc-list">
+              <div class="empty-cell">Tap <strong>Deep Scan</strong> to audit all processes, startup entries &amp; services.</div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Subtab C: All PC Windows Services (Native SCM) -->
+        <div id="st-panel-services" class="st-panel">
+          <article class="white-card">
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">All Windows Services</h2>
+                <p class="node-sub mono" id="servicesSub">Enumerating Windows Service Control Manager...</p>
+              </div>
+              <button id="btnRefreshServices" class="pill-action btn-xs" type="button">Refresh</button>
+            </div>
+            <div class="toolbar" style="margin-bottom:10px">
+              <div class="search-field">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input id="serviceSearch" type="search" placeholder="Search service name, display name, PID, or binary..." aria-label="Search Windows services" />
+              </div>
+              <div class="toolbar-actions">
+                <div class="seg-toggle" role="group" aria-label="Service Filter">
+                  <button class="seg-btn active" data-svc-filter="all" type="button">All</button>
+                  <button class="seg-btn" data-svc-filter="running" type="button">Running</button>
+                  <button class="seg-btn" data-svc-filter="stopped" type="button">Stopped</button>
+                  <button class="seg-btn" data-svc-filter="auto" type="button">Auto</button>
+                  <button class="seg-btn" data-svc-filter="disabled" type="button">Disabled</button>
+                </div>
+              </div>
+            </div>
+            <div id="servicesList" class="proc-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 4: TOOLS SUITE (Map | Tabs | Kernel | Leaks | Diff | HW) -->
+      <section id="tab-tools" class="tab-panel">
+        <div class="subtab-bar subtab-6" role="tablist" aria-label="Tools Subtabs">
+          <button class="subtab-btn active" data-subtab="treemap" type="button">Map</button>
+          <button class="subtab-btn" data-subtab="sniper" type="button">Tabs</button>
+          <button class="subtab-btn" data-subtab="forensics" type="button">Kernel</button>
+          <button class="subtab-btn" data-subtab="leaks" type="button">Leaks <span id="subLeakCount" class="mono">0</span></button>
+          <button class="subtab-btn" data-subtab="diff" type="button">Diff</button>
+          <button class="subtab-btn" data-subtab="hardware" type="button">HW</button>
+        </div>
+
+        <!-- Subtab 1: Interactive 2D Memory Treemap -->
+        <div id="subtab-treemap" class="subtab-panel active">
+          <article class="white-card">
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">2D Memory Heatmap</h2>
+                <p class="node-sub">Tap any block to liquid-morph &amp; Trim</p>
+              </div>
+              <button id="btnRefreshMap" class="pill-action btn-xs" type="button">Refresh</button>
+            </div>
+            <div id="treemapCanvas" class="treemap-canvas"></div>
+          </article>
+        </div>
+
+        <!-- Subtab 2: Browser Tab Sniper (Chrome / Edge / Brave + Boss Mode) -->
+        <div id="subtab-sniper" class="subtab-panel">
+          <article class="white-card">
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">Browser Tab Sniper</h2>
+                <p class="node-sub">Trim or snipe bloated Chrome / Edge / Brave renderers</p>
+              </div>
+              <div class="row-actions">
+                <button id="btnBossTrimAll" class="pill-action btn-xs" type="button" title="Trim Working Set of all browser tabs">Trim All</button>
+                <button id="btnBossSnipe" class="pill-action pill-action-danger btn-xs" type="button" title="Close heavy (>120 MB) background tabs, keep active window">Boss Mode</button>
+                <button id="btnRefreshTabs" class="pill-action btn-xs" type="button">Scan</button>
+              </div>
+            </div>
+            <div id="browserTabsList" class="proc-list"></div>
+          </article>
+        </div>
+
+        <!-- Subtab 3: Kernel Forensics (PoolMon + Cached File Hunter + Network Socket Peek) -->
+        <div id="subtab-forensics" class="subtab-panel">
+          <div class="hw-grid">
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Kernel Pool Tag Inspector</h2>
+                  <p class="node-sub mono" id="poolTagSub">PoolMon • Paged &amp; Nonpaged driver pools</p>
+                </div>
+                <button id="btnScanPoolTags" class="pill-action pill-action-dark btn-xs" type="button">Scan</button>
+              </div>
+              <div id="poolTagList" class="forensic-scroll">
+                <div class="empty-cell">Tap <strong>Scan</strong> to inspect live kernel pool tags.</div>
+              </div>
+            </article>
+
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Cached File Hunter</h2>
+                  <p class="node-sub mono" id="cachedFilesSub">RAMMap-style mapped file summary</p>
+                </div>
+                <button id="btnScanCachedFiles" class="pill-action btn-xs" type="button">Scan</button>
+              </div>
+              <div id="cachedFilesList" class="forensic-scroll">
+                <div class="empty-cell">Tap <strong>Scan</strong> to hunt top mapped DLL/EXE/data files.</div>
+              </div>
+            </article>
+
+            <article class="white-card" style="grid-column:1 / -1">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Network Sockets, Traffic Flow &amp; Multi-Server Ping</h2>
+                  <p class="node-sub" id="netPeekSub">Active IPv4 TCP connections • Socket alert guard, 1-click Drop &amp; Multi-Server Ping</p>
+                </div>
+                <div class="row-actions" style="flex-wrap:wrap">
+                  <input id="tcpSearchInput" type="search" class="input-ctrl mono" style="width:150px;padding:5px 9px;font-size:11px" placeholder="Port / IP / App..." />
+                  <button id="btnMultiPing" class="pill-action btn-xs" type="button">Ping Servers</button>
+                  <button id="btnNetQuickReset" class="pill-action btn-xs" type="button" title="Flush DNS + Reset ARP Cache + Re-register DNS">Reset Net</button>
+                  <button id="btnScanNetPeek" class="pill-action pill-action-dark btn-xs" type="button">Refresh</button>
+                </div>
+              </div>
+              <!-- Live Network Traffic Particle Flow Canvas -->
+              <canvas id="netParticleCanvas" class="net-particle-canvas" height="44" aria-label="Live Network Traffic Particle Flow"></canvas>
+              <div id="multiPingStrip" class="multi-ping-strip"></div>
+              <div id="netPeekList" class="forensic-scroll">
+                <div class="empty-cell">Tap <strong>Refresh</strong> to inspect &amp; disconnect live TCP sockets.</div>
+              </div>
+            </article>
+
+            <!-- Prefetch & Superfetch (SysMain) Analyzer -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Prefetch &amp; SysMain</h2>
+                  <p class="node-sub mono" id="prefetchSub">C:\Windows\Prefetch &amp; Superfetch analyzer</p>
+                </div>
+                <div class="row-actions">
+                  <button id="btnScanPrefetch" class="pill-action btn-xs" type="button">Scan</button>
+                  <button id="btnPurgePrefetch" class="pill-action pill-action-danger btn-xs" type="button">Purge .pf</button>
+                </div>
+              </div>
+              <div id="prefetchList" class="forensic-scroll">
+                <div class="empty-cell">Tap <strong>Scan</strong> to analyze Prefetch cache &amp; SysMain status.</div>
+              </div>
+            </article>
+
+            <!-- Hosts File & DNS Hijack Guard + RunOnce/Winlogon/IFEO Persistence -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Hosts Guard &amp; Persistence</h2>
+                  <p class="node-sub mono" id="hostsGuardSub">Hosts DNS Hijack + RunOnce / Winlogon / IFEO</p>
+                </div>
+                <button id="btnScanHostsGuard" class="pill-action pill-action-dark btn-xs" type="button">Audit</button>
+              </div>
+              <div id="hostsGuardList" class="forensic-scroll">
+                <div class="empty-cell">Tap <strong>Audit</strong> to inspect Hosts file, RunOnce, Winlogon &amp; IFEO hooks.</div>
+              </div>
+            </article>
+
+            <!-- App Crash & Hang History Log (Event ID 1000 / 1002) -->
+            <article class="white-card" style="grid-column:1 / -1">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">App Crash &amp; Hang History Log</h2>
+                  <p class="node-sub mono" id="crashLogSub">Windows Event Log (Application Error 1000 &amp; Hang 1002)</p>
+                </div>
+                <button id="btnScanCrashLog" class="pill-action btn-xs" type="button">Load Events</button>
+              </div>
+              <div id="crashLogList" class="forensic-scroll">
+                <div class="empty-cell">Tap <strong>Load Events</strong> to read recent Windows app crashes &amp; hangs.</div>
+              </div>
+            </article>
+
+            <!-- Who's Locking This File? (Restart Manager File Locker Hunter) -->
+            <article class="white-card" style="grid-column:1 / -1">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">File Locker Hunter ("Who's Locking This File?")</h2>
+                  <p class="node-sub" id="fileLockSub">Native Windows Restart Manager API • Paste file or folder path to find &amp; unlock</p>
+                </div>
+              </div>
+              <div class="wl-input-row" style="margin-bottom:10px">
+                <input id="fileLockInput" type="text" class="input-ctrl mono" placeholder="e.g. C:\Users\User\Documents\report.xlsx or folder path..." />
+                <button id="btnScanFileLock" class="pill-action pill-action-dark btn-xs" type="button">Find Lockers</button>
+              </div>
+              <div id="fileLockList" class="forensic-scroll">
+                <div class="empty-cell">Paste any locked file or folder path above and click <strong>Find Lockers</strong>.</div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Subtab 2: Leak Hunter -->
+        <div id="subtab-leaks" class="subtab-panel">
+          <article class="white-card">
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">Memory, Handle &amp; Zombie Leak Hunter</h2>
+                <p class="node-sub">Detects RAM leaks (&gt;2 MB), Handle Leaks, Zombie Children (&ge;15), &amp; Idle Orphans (&ge;5)</p>
+              </div>
+              <span class="status-pill pill-lavender"><span class="pill-dot"></span>Live</span>
+            </div>
+            <div id="resourceLeakList" class="proc-list" style="margin-bottom:10px"></div>
+            <div id="leakList" class="proc-list"></div>
+          </article>
+        </div>
+
+        <!-- Subtab 3: Before vs After Snapshot Diff -->
+        <div id="subtab-diff" class="subtab-panel">
+          <article class="white-card">
+            <div class="card-head">
+              <div>
+                <h2 class="node-title">Snapshot Compare</h2>
+                <p class="node-sub" id="diffSub">Capture a baseline to track RAM changes</p>
+              </div>
+              <div class="row-actions">
+                <button id="btnCaptureDiff" class="pill-action pill-action-dark btn-xs" type="button">Capture</button>
+                <button id="btnRefreshDiff" class="pill-action btn-xs" type="button">Compare</button>
+              </div>
+            </div>
+            <div id="diffContent" class="diff-content">
+              <div class="empty-cell">Click <strong>Capture</strong> to record a RAMMap baseline snapshot.</div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Subtab 4: Hardware & Kernel Suite -->
+        <div id="subtab-hardware" class="subtab-panel">
+          <div class="hw-grid">
+            <!-- Flagship Full-Width Card: PC Specs & Live Thermal Sensors (CPU / GPU / RAM) + Heat-Map Aura -->
+            <article id="pcSpecsCard" class="white-card hw-span-full thermal-aura-card">
+              <div class="card-head" style="margin-bottom:12px">
+                <div>
+                  <h2 class="node-title" id="hwPcModel">PC Specs &amp; Live Thermals</h2>
+                  <p class="node-sub mono" id="hwCpuName">Reading CPU, Motherboard &amp; Thermal Zones...</p>
+                </div>
+                <div class="row-actions" style="flex-wrap:wrap">
+                  <button id="btnExportHtmlReport" class="pill-action btn-xs" type="button" title="Export full PC Health & Hardware Report as HTML">Export HTML</button>
+                  <button id="btnExportMdReport" class="pill-action btn-xs" type="button" title="Export full PC Health & Hardware Report as Markdown">Export MD</button>
+                  <span id="hwPowerPill" class="status-pill pill-amber mono" title="CPU Package Power (Windows RAPL / EMI)">Power -- W</span>
+                  <span id="hwUptimePill" class="status-pill pill-lavender mono">Uptime --</span>
+                </div>
+              </div>
+
+              <div class="pc-spec-split">
+                <div class="kv-grid">
+                  <span class="kv-k">Motherboard</span><span id="hwBoard" class="kv-v mono">--</span>
+                  <span class="kv-k">OS &amp; Build</span><span id="hwOsBuild" class="kv-v mono">--</span>
+                  <span class="kv-k">Storage</span><span id="hwStorage" class="kv-v mono">--</span>
+                  <span class="kv-k">BIOS</span><span id="hwBios" class="kv-v mono">--</span>
+                  <span class="kv-k">RAPL Power</span><span id="hwRaplDetail" class="kv-v mono">--</span>
+                </div>
+
+                <div class="thermal-grid">
+                  <div class="thermal-tile">
+                    <div class="thermal-top">
+                      <span class="mini-tile-lbl">CPU Temp</span>
+                      <strong id="tempCpuVal" class="thermal-val mono">--°C</strong>
+                    </div>
+                    <div class="mem-track"><div id="tempCpuBar" class="mem-fill" style="width:0%"></div></div>
+                    <span id="tempCpuSrc" class="thermal-src mono">--</span>
+                  </div>
+
+                  <div class="thermal-tile">
+                    <div class="thermal-top">
+                      <span class="mini-tile-lbl">GPU Temp</span>
+                      <strong id="tempGpuVal" class="thermal-val mono">--°C</strong>
+                    </div>
+                    <div class="mem-track"><div id="tempGpuBar" class="mem-fill" style="width:0%"></div></div>
+                    <span id="tempGpuSrc" class="thermal-src mono">--</span>
+                  </div>
+
+                  <div class="thermal-tile">
+                    <div class="thermal-top">
+                      <span class="mini-tile-lbl">RAM / Board</span>
+                      <strong id="tempRamVal" class="thermal-val mono">N/A</strong>
+                    </div>
+                    <div class="mem-track"><div id="tempRamBar" class="mem-fill" style="width:0%"></div></div>
+                    <span id="tempRamSrc" class="thermal-src mono">--</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Real-Time Multi-Core CPU Bar Visualizer (Per-Thread Equalizer) -->
+              <div class="cpu-eq-wrap">
+                <div class="waterfall-head">
+                  <span>Per-Core CPU Load &amp; Clock Equalizer (NtQuerySystemInformation(8))</span>
+                  <span id="cpuEqSummary" class="mono">-- Cores • -- MHz</span>
+                </div>
+                <div id="cpuCoreEqualizer" class="cpu-eq-bars"></div>
+                <p id="thermalZoneNote" class="thermal-note"></p>
+              </div>
+            </article>
+
+            <!-- Disk Space Rings (C:, D:, E:) + NVMe/SSD SMART Health & Windows Temp Cleaner -->
+            <article class="white-card hw-span-full">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Storage Health, SMART &amp; Windows Temp Cleaner</h2>
+                  <p class="node-sub mono" id="diskHealthSub">Live Drive Rings, NVMe/ATA SMART Temp &amp; Windows Update / WinSxS Cleanup</p>
+                </div>
+                <div class="row-actions">
+                  <button id="btnCleanWinTemp" class="pill-action btn-xs" type="button" title="Clean Windows Update, Delivery Optimization & Temp">Clean Update/Temp</button>
+                  <button id="btnCleanWinSxS" class="pill-action pill-action-dark btn-xs" type="button" title="Clean Temp + Run DISM /StartComponentCleanup">Clean + WinSxS</button>
+                </div>
+              </div>
+              <div id="driveRingsGrid" class="drive-rings-grid"></div>
+              <div id="smartDiskList" class="smart-disk-list"></div>
+            </article>
+
+            <!-- Hardware RAM Specs (Extended SMBIOS: XMP/EXPO, Voltage, ECC, Rank, Part) -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title" id="hwRamTitle">Physical RAM Specs</h2>
+                  <p class="node-sub mono" id="hwRamSub">Reading SMBIOS firmware table...</p>
+                </div>
+                <span id="hwBatteryPill" class="status-pill pill-mint"><span class="pill-dot"></span>AC Power</span>
+              </div>
+              <div class="kv-grid">
+                <span class="kv-k">Type &amp; Speed</span><span id="hwRamTypeSpeed" class="kv-v mono">--</span>
+                <span class="kv-k">XMP / Voltage</span><span id="hwRamXmpVolt" class="kv-v mono">--</span>
+                <span class="kv-k">Width / Rank</span><span id="hwRamWidthRank" class="kv-v mono">--</span>
+                <span class="kv-k">Slots &amp; Mode</span><span id="hwRamSlots" class="kv-v mono">--</span>
+                <span class="kv-k">Manufacturer</span><span id="hwRamMfg" class="kv-v mono">--</span>
+              </div>
+              <!-- 3D Isometric DDR4/DDR5 RAM Stick Visualizer -->
+              <div id="ramStickViz" class="ram-stick-viz" aria-label="3D Isometric RAM Stick Visualizer"></div>
+            </article>
+
+            <!-- Live Memory Benchmark -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">RAM Bandwidth Benchmark</h2>
+                  <p class="node-sub" id="benchSub">32 MB Read / Write / Copy &amp; Latency check</p>
+                </div>
+                <button id="btnRunBench" class="pill-action pill-action-dark btn-xs" type="button">Run Test</button>
+              </div>
+              <div id="benchBody" class="bench-grid">
+                <div class="empty-cell" style="padding:14px">Tap <strong>Run Test</strong> to measure live RAM GB/s &amp; latency.</div>
+              </div>
+            </article>
+
+            <!-- GPU VRAM & Shader Cache Card -->
+            <article class="white-card">
+              <div>
+                <div class="card-head" style="margin-bottom:10px">
+                  <div>
+                    <h2 class="node-title" id="hwGpuName">GPU VRAM Monitor</h2>
+                    <p class="node-sub mono" id="hwGpuStats">Detecting DXGI adapter...</p>
+                  </div>
+                </div>
+                <div class="mem-track"><div id="hwGpuBar" class="mem-fill" style="width:0%"></div></div>
+              </div>
+              <div class="row-actions" style="margin-top:14px;justify-content:flex-end">
+                <button id="btnCleanShader" class="pill-action btn-xs" type="button" title="Clean DirectX / NVIDIA / AMD Shader Cache">Clean Shaders</button>
+                <button id="btnGpuReset" class="pill-action btn-xs" type="button" title="Win+Ctrl+Shift+B">Reset GPU</button>
+              </div>
+            </article>
+
+            <!-- Pagefile, Compression & Commit Headroom Predictor Card -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Commit Headroom &amp; Pagefile</h2>
+                  <p class="node-sub mono" id="hwPagefileSub">Commit: 0 / 0 GB</p>
+                </div>
+                <span id="hwPagefilePill" class="status-pill pill-mint"><span class="pill-dot"></span>Normal</span>
+              </div>
+              <div class="kv-grid">
+                <span class="kv-k">Headroom Left</span><span id="hwCommitHeadroom" class="kv-v mono">--</span>
+                <span class="kv-k">Pagefile Used</span><span id="hwPfUsed" class="kv-v mono">0 GB</span>
+                <span class="kv-k">Recommended PF</span><span id="hwPfRecommend" class="kv-v mono">--</span>
+                <span class="kv-k">Commit Peak</span><span id="hwCommitPeak" class="kv-v mono">0 GB</span>
+                <span class="kv-k">Compressed</span><span id="hwCompBytes" class="kv-v mono">0 MB</span>
+              </div>
+            </article>
+
+            <!-- Physical Page Frame, NUMA Topology & WSL2 Vmmem Card -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">NUMA Topology &amp; WSL2</h2>
+                  <p class="node-sub mono" id="hwNumaSub">Reading NUMA nodes &amp; Large Page size...</p>
+                </div>
+                <button id="btnWslReclaim" class="pill-action pill-action-dark btn-xs" type="button" title="Drop WSL2 caches / shutdown Vmmem">Reclaim WSL2</button>
+              </div>
+              <div class="kv-grid">
+                <span class="kv-k">Large Page</span><span id="hwLargePage" class="kv-v mono">2 MB</span>
+                <span class="kv-k">NUMA Nodes</span><span id="hwNumaNodes" class="kv-v mono">--</span>
+                <span class="kv-k">WSL2 Vmmem</span><span id="hwWslStatus" class="kv-v mono">Idle (0 MB)</span>
+              </div>
+            </article>
+
+            <!-- Timer Resolution + Power Plan + DNS Card -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Latency &amp; Power Controls</h2>
+                  <p class="node-sub mono" id="hwTimerSub">Timer: -- ms • CPU Cores: --</p>
+                </div>
+                <button id="btnTimerToggle" class="pill-action btn-xs" type="button">0.5ms Boost</button>
+              </div>
+
+              <div class="power-grid">
+                <button class="pill-action btn-xs" data-power="power_saver" type="button">Power Saver</button>
+                <button class="pill-action btn-xs" data-power="balanced" type="button">Balanced</button>
+                <button class="pill-action btn-xs" data-power="high_performance" type="button">High Perf</button>
+              </div>
+
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="node-sub" style="margin:0" id="batteryWearText">Battery Wear &amp; Explorer Rescue</span>
+                <div class="row-actions">
+                  <button id="btnBatteryWear" class="pill-action btn-xs" type="button">Battery Wear</button>
+                  <button id="btnDnsFlush" class="pill-action btn-xs" type="button">Flush DNS</button>
+                  <button id="btnRestartExplorer" class="pill-action pill-action-danger btn-xs" type="button" title="Restart explorer.exe & taskbar instantly">Restart Explorer</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: AUTO-PILOT, PROFILES & SYSTEM -->
+      <section id="tab-autopilot" class="tab-panel">
+        <div class="bento-grid">
+          <div class="bento-col">
+            <!-- Smart Profiles -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Smart Profiles</h2>
+                  <p class="node-sub">1-click presets for Whitelist &amp; Boost rules</p>
+                </div>
+              </div>
+              <div class="profile-grid">
+                <button class="pill-action btn-xs" data-profile="balanced" type="button">Balanced</button>
+                <button class="pill-action btn-xs" data-profile="gaming" type="button">Gaming</button>
+                <button class="pill-action btn-xs" data-profile="coding" type="button">Coding</button>
+                <button class="pill-action btn-xs" data-profile="creator" type="button">Creator</button>
+              </div>
+            </article>
+
+            <!-- Auto-Pilot Rules -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Auto-Pilot Daemon</h2>
+                  <p class="node-sub">Thresholds, Predictive Shield &amp; Idle AFK</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="apEnabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="form-stack">
+                <div class="field-row">
+                  <label for="apMode">Clean Strategy</label>
+                  <select id="apMode" class="input-ctrl">
+                    <option value="smart">Smart Deep Clean</option>
+                    <option value="standby">Purge Standby List</option>
+                    <option value="working_sets">Trim Working Sets</option>
+                  </select>
+                </div>
+
+                <div class="field-row">
+                  <label for="apRamPct">Trigger RAM Load &ge; <strong id="apRamPctVal" class="mono">82%</strong></label>
+                  <input id="apRamPct" type="range" min="45" max="96" value="82" class="range-ctrl" />
+                </div>
+
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label for="apStandbyGb">Standby (GB)</label>
+                    <input id="apStandbyGb" type="number" min="0.5" max="64" step="0.5" value="4.0" class="input-ctrl mono" />
+                  </div>
+                  <div class="field-row">
+                    <label for="apStandbyCapGb">Standby Auto-Cap (GB, 0=Off)</label>
+                    <input id="apStandbyCapGb" type="number" min="0" max="64" step="0.5" value="0" class="input-ctrl mono" />
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <label for="apIdleMin">Idle AFK Timeout (min)</label>
+                  <input id="apIdleMin" type="number" min="1" max="120" step="1" value="5" class="input-ctrl mono" />
+                </div>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apPredictive" checked />
+                  <span>Predictive RAM Spike Shield</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apIdleEnabled" />
+                  <span>Idle-Time Optimizer (Clean when AFK)</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apPauseFullscreen" checked />
+                  <span>Pause during Fullscreen / Games</span>
+                  <span id="fullscreenBadge" class="status-pill pill-mint" style="margin-left:auto">Idle</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apDnsBoost" checked />
+                  <span>Flush DNS + 0.5ms Timer on Boost</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apBatteryEco" checked />
+                  <span>Battery-Aware Laptop Eco Mode</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apFgBooster" />
+                  <span>Smart Foreground Booster (Process Lasso)</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apCleanOnWake" checked />
+                  <span>Sleep / Wake Auto-Cleaner (WM_POWERBROADCAST)</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apThermalZone" checked />
+                  <span>ACPI Thermal Zone Polling (turn off if laptop throttles)</span>
+                </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" id="apLiveTrayIcon" checked />
+                  <span>Live Dynamic RAM% Meter in System Tray Icon</span>
+                </label>
+
+                <div class="field-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
+                  <div>
+                    <label for="apLowDiskGb">Auto-Clean C: Free &lt; GB (0=off)</label>
+                    <input id="apLowDiskGb" type="number" min="0" max="500" step="5" value="0" class="input-ctrl mono" />
+                  </div>
+                  <div>
+                    <label for="apHighTempC">Auto-Trim Temp &ge; °C (0=off)</label>
+                    <input id="apHighTempC" type="number" min="0" max="105" step="5" value="0" class="input-ctrl mono" />
+                  </div>
+                </div>
+
+                <div class="field-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
+                  <div>
+                    <label for="apMaintHours">Scheduled Maint. (Hours, 0=off)</label>
+                    <input id="apMaintHours" type="number" min="0" max="168" step="1" value="0" class="input-ctrl mono" />
+                  </div>
+                  <div>
+                    <label for="apNetAlertThresh">Net Socket Alert (&ge; sockets)</label>
+                    <input id="apNetAlertThresh" type="number" min="5" max="500" step="5" value="25" class="input-ctrl mono" />
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Adaptive Accent Theme Swatches -->
+            <article class="white-card">
+              <div class="card-head" style="margin-bottom:10px">
+                <div>
+                  <h2 class="node-title">Adaptive Accent Theme</h2>
+                  <p class="node-sub">60fps live accent palette switch</p>
+                </div>
+              </div>
+              <div class="accent-row" role="group" aria-label="Accent Theme Swatches">
+                <button class="accent-swatch active" data-accent="orange" style="--sw:#ff4d1a" type="button">Molten</button>
+                <button class="accent-swatch" data-accent="cyan" style="--sw:#0ea5e9" type="button">Cyan</button>
+                <button class="accent-swatch" data-accent="emerald" style="--sw:#10b981" type="button">Emerald</button>
+                <button class="accent-swatch" data-accent="amber" style="--sw:#f59e0b" type="button">Amber</button>
+                <button class="accent-swatch" data-accent="mono" style="--sw:#52525b" type="button">Swiss</button>
+              </div>
+            </article>
+
+            <!-- Custom Pre-Game & Post-Game Script Hooks -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Game Script Hooks</h2>
+                  <p class="node-sub">Optional CMD / .bat commands on Boost &amp; Balanced</p>
+                </div>
+                <button id="btnSaveHooks" class="pill-action pill-action-dark btn-xs" type="button">Save</button>
+              </div>
+              <div class="form-stack">
+                <div class="field-row">
+                  <label for="hookPreGame">Pre-Game Hook (runs on Game Boost / Gaming profile)</label>
+                  <input id="hookPreGame" type="text" class="input-ctrl mono" placeholder="e.g. C:\scripts\pre_game.bat" />
+                </div>
+                <div class="field-row">
+                  <label for="hookPostGame">Post-Game Hook (runs on Balanced profile)</label>
+                  <input id="hookPostGame" type="text" class="input-ctrl mono" placeholder="e.g. C:\scripts\post_game.bat" />
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="bento-col">
+            <!-- Per-App RAM Quota & Auto-Trim Rules -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Per-App RAM Quotas</h2>
+                  <p class="node-sub">Auto-trim or freeze when an app exceeds MB cap</p>
+                </div>
+              </div>
+              <div class="quota-form">
+                <input id="quotaApp" type="text" class="input-ctrl" placeholder="chrome.exe" />
+                <input id="quotaMb" type="number" min="128" max="32768" step="128" value="2048" class="input-ctrl mono" title="Max MB" />
+                <select id="quotaAct" class="input-ctrl">
+                  <option value="trim">Trim</option>
+                  <option value="freeze">Freeze</option>
+                  <option value="hard_limit">Hard Limit</option>
+                </select>
+                <button id="btnAddQuota" class="pill-action pill-action-dark btn-xs" type="button">Set</button>
+              </div>
+              <div id="quotaList" class="chips-wrap" style="margin-top:10px"></div>
+            </article>
+
+            <!-- Persistent Process Rules Engine (Auto-Priority & Auto-EcoQoS on Spawn) -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Persistent Process Rules</h2>
+                  <p class="node-sub">Auto-apply Priority &amp; EcoQoS whenever an app launches (PID+Birth tracked)</p>
+                </div>
+              </div>
+              <div class="quota-form">
+                <input id="ruleAppInp" type="text" class="input-ctrl" placeholder="ffmpeg.exe" />
+                <select id="rulePrioInp" class="input-ctrl">
+                  <option value="">Keep Priority</option>
+                  <option value="idle">Idle</option>
+                  <option value="below_normal">Below Normal</option>
+                  <option value="normal">Normal</option>
+                  <option value="above_normal">Above Normal</option>
+                  <option value="high">High</option>
+                </select>
+                <select id="ruleEcoInp" class="input-ctrl">
+                  <option value="">Keep EcoQoS</option>
+                  <option value="on">EcoQoS On</option>
+                  <option value="off">EcoQoS Off</option>
+                </select>
+                <button id="btnAddRule" class="pill-action pill-action-dark btn-xs" type="button">Add</button>
+              </div>
+              <div id="processRuleList" class="chips-wrap" style="margin-top:10px"></div>
+            </article>
+
+            <!-- Custom Clean Macro Builder -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Custom Clean Macro Builder</h2>
+                  <p class="node-sub">Combine actions into a 1-click custom boost macro</p>
+                </div>
+              </div>
+              <div class="wl-input-row" style="margin-bottom:8px">
+                <input id="macroNameInp" type="text" class="input-ctrl" placeholder="e.g. Mode Render / Night Clean" />
+                <button id="btnSaveMacro" class="pill-action pill-action-dark btn-xs" type="button">Save Macro</button>
+              </div>
+              <div class="macro-steps-grid">
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="standby" checked /><span>Standby</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="working_sets" /><span>Working Sets</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="syscache" /><span>SysCache</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="combine" checked /><span>Combine RAM</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="dns" /><span>DNS Flush</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="timer" /><span>0.5ms Timer</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="high_perf" /><span>High Perf</span></label>
+                <label class="toggle-inline"><input type="checkbox" data-macro-step="win_temp" /><span>WinTemp</span></label>
+              </div>
+              <div id="macroList" class="chips-wrap" style="margin-top:10px"></div>
+            </article>
+
+            <!-- Portable Profile Sync & Theme Preset Importer -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Portable Profile Sync &amp; Presets</h2>
+                  <p class="node-sub">Export/import full config, rules, macros &amp; theme (.ramforge.json)</p>
+                </div>
+                <div class="row-actions">
+                  <button id="btnExportPreset" class="pill-action btn-xs" type="button">Export Preset</button>
+                  <button id="btnImportPreset" class="pill-action pill-action-dark btn-xs" type="button">Import Preset</button>
+                  <input id="presetFileInput" type="file" accept=".json,.ramforge" hidden />
+                </div>
+              </div>
+            </article>
+
+            <!-- Game Launch Optimizer (1-Click Launch + Auto-Boost) -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Game Launch Optimizer</h2>
+                  <p class="node-sub">Auto Game Boost + 0.5ms Timer + Launch .exe</p>
+                </div>
+              </div>
+              <div class="game-form">
+                <input id="gameNameInp" type="text" class="input-ctrl" placeholder="CS2 / Valorant" />
+                <input id="gameExeInp" type="text" class="input-ctrl mono" placeholder="C:\Games\game.exe" />
+                <button id="btnAddGame" class="pill-action pill-action-dark btn-xs" type="button">Add</button>
+              </div>
+              <div id="gameList" class="chips-wrap" style="margin-top:10px"></div>
+            </article>
+
+            <!-- System Tray & Silent Startup -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Windows Integration</h2>
+                  <p class="node-sub">Tray &amp; Silent Elevated Auto-Start</p>
+                </div>
+              </div>
+              <div class="form-stack">
+                <label class="toggle-inline">
+                  <input type="checkbox" id="cfgMinTray" checked />
+                  <span>Minimize to System Tray on Close</span>
+                </label>
+                <label class="toggle-inline">
+                  <input type="checkbox" id="cfgStartup" />
+                  <span>Start with Windows (Silent Admin Task)</span>
+                </label>
+              </div>
+            </article>
+
+            <!-- Whitelist & Export -->
+            <article class="white-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="node-title">Protected Whitelist</h2>
+                  <p class="node-sub">Never trimmed during Smart Clean</p>
+                </div>
+                <button id="btnExport" class="pill-action btn-xs" type="button">Export JSON</button>
+              </div>
+
+              <div class="wl-input-row">
+                <input id="whitelistInput" type="text" class="input-ctrl" placeholder="e.g. code.exe, cs2.exe" />
+                <button id="btnAddWhitelist" class="pill-action pill-action-dark btn-xs" type="button">Add</button>
+              </div>
+              <div id="whitelistChips" class="chips-wrap"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Bottom Pill Dock (with Spring Sliding Indicator!) -->
+    <nav class="floating-dock" id="floatingDock" role="tablist" aria-label="Main Navigation">
+      <div class="dock-indicator" id="dockIndicator" aria-hidden="true"></div>
+      <button class="dock-item active" role="tab" aria-selected="true" data-tab="overview" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+        <span class="dock-label">OVERVIEW</span>
+      </button>
+      <button class="dock-item" role="tab" aria-selected="false" data-tab="processes" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path></svg>
+        <span class="dock-label">PROCESSES</span>
+        <span id="badgeProcCount" class="dock-badge mono">0</span>
+      </button>
+      <button class="dock-item" role="tab" aria-selected="false" data-tab="startup" type="button" title="Startup Apps Manager">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
+        <span class="dock-label">STARTUP</span>
+      </button>
+      <button class="dock-item" role="tab" aria-selected="false" data-tab="tools" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        <span class="dock-label">TOOLS</span>
+        <span id="badgeLeakCount" class="dock-badge dock-badge-warn mono">0</span>
+      </button>
+      <button class="dock-item" role="tab" aria-selected="false" data-tab="autopilot" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+        <span class="dock-label">AUTO</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Slide-Over Drawer (Kernel Details, Mapped Files, OR Smart Diagnosis) -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="detailDrawer" class="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+    <div class="drawer-header">
+      <div>
+        <h3 id="drawerTitle">Details</h3>
+        <p id="drawerSub" class="node-sub"></p>
+      </div>
+      <button id="btnCloseDrawer" class="circle-btn" type="button" aria-label="Close drawer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <!-- Confirmation Dialog -->
+  <dialog id="confirmDialog" class="modal-dialog">
+    <div class="modal-card">
+      <h3 id="confirmTitle">Confirm</h3>
+      <p id="confirmMessage" class="modal-body"></p>
+      <div class="modal-actions">
+        <button id="confirmCancel" class="pill-action" type="button">Cancel</button>
+        <button id="confirmOk" class="pill-action pill-action-danger" type="button">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="treemapHoverCard" class="tm-hover-card" aria-hidden="true"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

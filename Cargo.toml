@@ -1,0 +1,18 @@
+[package]
+name = "ramforge"
+version = "1.0.0"
+edition = "2024"
+authors = ["dbarya"]
+description = "RAMForge - Windows Kernel Memory Cleaner & Analyzer (by dbarya)"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tao = "0.37"
+wry = "0.57"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 1

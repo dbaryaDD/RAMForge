@@ -1,0 +1,24 @@
+# Rust build artifacts (hundreds of MB — never push to GitHub)
+/target/
+**/*.rs.bk
+*.pdb
+
+# Local backups, generated reports & agent workspace config
+/backup/
+/reports/
+/.agents/
+
+# Local WebView2 & runtime user data
+*.WebView2/
+ramforge_config.json
+startup_backup.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.swp
+.vscode/
+.idea/
