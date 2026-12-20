@@ -27,9 +27,29 @@ jobs:
       - name: Build optimized release binary
         run: cargo build --release
 
-      - name: Copy RAMForge.exe
+      - name: Package portable ZIP & SHA256SUMS
         shell: pwsh
-        run: Copy-Item -Force target\release\ramforge.exe RAMForge.exe
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME -like "v*") { $env:GITHUB_REF_NAME } else { "dev" }
+          Copy-Item -Force target\release\ramforge.exe RAMForge.exe
+
+          $stage = "dist_stage"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Force RAMForge.exe, run.bat, run_admin.bat, README.md $stage
+
+          $zipName = "RAMForge-$tag-windows-x64.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $zipName -Force
+
+          $hExe = (Get-FileHash -Path "RAMForge.exe" -Algorithm SHA256).Hash.ToLower()
+          $hZip = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
+          @"
+          $hExe  RAMForge.exe
+          $hZip  $zipName
+          "@ | Set-Content -Encoding UTF8 SHA256SUMS.txt
+
+          "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SHA_EXE=$hExe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SHA_ZIP=$hZip" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -37,15 +57,42 @@ jobs:
           name: RAMForge-Windows-x64
           path: |
             RAMForge.exe
-            run.bat
-            run_admin.bat
+            ${{ env.ZIP_NAME }}
+            SHA256SUMS.txt
 
-      - name: Create GitHub Release (on tag v*)
+      - name: Create Professional GitHub Release (on tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: "RAMForge ${{ github.ref_name }} — Windows x64"
+          generate_release_notes: true
+          body: |
+            ## RAMForge ${{ github.ref_name }} (by dbarya)
+
+            Ultra-fast native Windows Kernel Memory Cleaner, RAMMap64+ Engine, Process & Ghost Hunter, and Hardware Telemetry Suite built in **Rust (Edition 2024)** with direct NT/Win32 FFI.
+
+            ### Highlights
+            - **RAMMap64+ Kernel Purge Engine**: Working Sets, Double-Flush System Cache (`SetSystemFileCacheSize` + `NT 81`), Modified List, Standby All, Priority 0, and **Memory Combining (`NT 130`)**.
+            - **60 FPS Adaptive UI**: Liquid Mercury Gauges, Floating Always-on-Top Mini HUD Pill, Standby Priority Waterfall (`P0–P7`), Process Dependency Graph Canvas, and Live Dynamic RAM% System Tray Icon.
+            - **Forensics & Security**: Startup Manager (Registry + Task Scheduler + MSIX) with Backup/Restore, Ghost Hunter (Radar Sonar + Hosts DNS Guard + RunOnce/Winlogon/IFEO), 1-Click TCP Killer (`SetTcpEntry`), and File Locker Hunter (`rstrtmgr.dll`).
+            - **Hardware & Power Tools**: Per-Core CPU Equalizer, Extended SMBIOS (XMP/Voltage/ECC), NVMe/ATA SMART & Drive Rings, RAPL CPU Wattage, Intel IGCL / AMD ADL GPU Telemetry, Battery Wear Inspector, Custom Macro Builder, and HTML/Markdown Health Report Exporter.
+
+            ### Downloads & Quick Start
+            - **`RAMForge.exe`** — Single standalone executable (~2.9 MB, zero installer required).
+            - **`${{ env.ZIP_NAME }}`** — Portable bundle including `RAMForge.exe`, `run.bat`, `run_admin.bat`, and `README.md`.
+            - **`SHA256SUMS.txt`** — Cryptographic checksums for integrity verification.
+
+            ### System Requirements
+            - Windows 10 (22H2+) or Windows 11 (x64)
+            - Administrator privileges recommended for full kernel memory purge, SMART sensors, and Service/Task controls.
+
+            ### Verify SHA-256 Checksum (PowerShell)
+            ```powershell
+            Get-FileHash .\RAMForge.exe -Algorithm SHA256
+            ```
+            - `RAMForge.exe`: `${{ env.SHA_EXE }}`
+            - `${{ env.ZIP_NAME }}`: `${{ env.SHA_ZIP }}`
           files: |
             RAMForge.exe
-            run.bat
-            run_admin.bat
-          generate_release_notes: true
+            ${{ env.ZIP_NAME }}
+            SHA256SUMS.txt
