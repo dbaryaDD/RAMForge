@@ -13,10 +13,11 @@
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/Binary-~2.9%20MB%20Native-10B981?style=for-the-badge" alt="~2.9 MB Binary" />
   <img src="https://img.shields.io/badge/Engine-Direct%20NT%2FWin32%20FFI-FF4D1A?style=for-the-badge" alt="Direct NT/Win32 FFI" />
+  <a href="https://github.com/dbaryaDD/RAMForge/releases"><img src="https://img.shields.io/github/v/release/dbaryaDD/RAMForge?style=for-the-badge&color=6366F1&label=Release" alt="Latest Release" /></a>
   <a href="https://github.com/dbaryaDD/RAMForge/actions"><img src="https://img.shields.io/github/actions/workflow/status/dbaryaDD/RAMForge/release.yml?style=for-the-badge&label=CI%20Build" alt="CI Build" /></a>
 </p>
 
-**by dbarya**
+**[Download Latest Release](https://github.com/dbaryaDD/RAMForge/releases/latest)** · **[Full Changelog](CHANGELOG.md)** · **by dbarya**
 
 </div>
 

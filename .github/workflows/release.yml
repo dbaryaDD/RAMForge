@@ -35,11 +35,12 @@ jobs:
 
           $stage = "dist_stage"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item -Force RAMForge.exe, run.bat, run_admin.bat, README.md $stage
+          Copy-Item -Force RAMForge.exe, run.bat, run_admin.bat, README.md, CHANGELOG.md $stage
 
           $zipName = "RAMForge-$tag-windows-x64.zip"
           Compress-Archive -Path "$stage\*" -DestinationPath $zipName -Force
 
+          $exeMb = [Math]::Round((Get-Item "RAMForge.exe").Length / 1MB, 2)
           $hExe = (Get-FileHash -Path "RAMForge.exe" -Algorithm SHA256).Hash.ToLower()
           $hZip = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
           @"
@@ -48,6 +49,7 @@ jobs:
           "@ | Set-Content -Encoding UTF8 SHA256SUMS.txt
 
           "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "EXE_MB=$exeMb" | Out-File -FilePath $env:GITHUB_ENV -Append
           "SHA_EXE=$hExe" | Out-File -FilePath $env:GITHUB_ENV -Append
           "SHA_ZIP=$hZip" | Out-File -FilePath $env:GITHUB_ENV -Append
 
@@ -64,34 +66,64 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: "RAMForge ${{ github.ref_name }} — Windows x64"
+          name: "RAMForge ${{ github.ref_name }} — Windows x64 Stable"
           generate_release_notes: true
           body: |
-            ## RAMForge ${{ github.ref_name }} (by dbarya)
+            # RAMForge ${{ github.ref_name }} — Windows x64 Stable
 
-            Ultra-fast native Windows Kernel Memory Cleaner, RAMMap64+ Engine, Process & Ghost Hunter, and Hardware Telemetry Suite built in **Rust (Edition 2024)** with direct NT/Win32 FFI.
+            > **Ultra-fast native Windows Kernel Memory Cleaner, RAMMap64+ Engine, Process & Ghost Hunter, and Hardware Telemetry Suite** — engineered in pure **Rust (Edition 2024)** with direct NT/Win32 FFI (`by dbarya`).
 
-            ### Highlights
-            - **RAMMap64+ Kernel Purge Engine**: Working Sets, Double-Flush System Cache (`SetSystemFileCacheSize` + `NT 81`), Modified List, Standby All, Priority 0, and **Memory Combining (`NT 130`)**.
-            - **60 FPS Adaptive UI**: Liquid Mercury Gauges, Floating Always-on-Top Mini HUD Pill, Standby Priority Waterfall (`P0–P7`), Process Dependency Graph Canvas, and Live Dynamic RAM% System Tray Icon.
-            - **Forensics & Security**: Startup Manager (Registry + Task Scheduler + MSIX) with Backup/Restore, Ghost Hunter (Radar Sonar + Hosts DNS Guard + RunOnce/Winlogon/IFEO), 1-Click TCP Killer (`SetTcpEntry`), and File Locker Hunter (`rstrtmgr.dll`).
-            - **Hardware & Power Tools**: Per-Core CPU Equalizer, Extended SMBIOS (XMP/Voltage/ECC), NVMe/ATA SMART & Drive Rings, RAPL CPU Wattage, Intel IGCL / AMD ADL GPU Telemetry, Battery Wear Inspector, Custom Macro Builder, and HTML/Markdown Health Report Exporter.
+            | Build Metric | Value |
+            | :--- | :--- |
+            | **Platform** | Windows 10 (22H2+) / Windows 11 (`x86_64`) |
+            | **Executable Size** | `~${{ env.EXE_MB }} MB` standalone (zero Electron / zero .NET) |
+            | **Engine** | Pure Rust + Direct `ntdll` / `advapi32` / `pdh` / `iphlpapi` / `rstrtmgr` FFI |
+            | **Data Storage** | Clean `%LOCALAPPDATA%\RAMForge\` isolation |
 
-            ### Downloads & Quick Start
-            - **`RAMForge.exe`** — Single standalone executable (~2.9 MB, zero installer required).
-            - **`${{ env.ZIP_NAME }}`** — Portable bundle including `RAMForge.exe`, `run.bat`, `run_admin.bat`, and `README.md`.
-            - **`SHA256SUMS.txt`** — Cryptographic checksums for integrity verification.
+            ---
 
-            ### System Requirements
-            - Windows 10 (22H2+) or Windows 11 (x64)
-            - Administrator privileges recommended for full kernel memory purge, SMART sensors, and Service/Task controls.
+            ## What's Included in ${{ github.ref_name }}
 
-            ### Verify SHA-256 Checksum (PowerShell)
+            ### Kernel Memory & RAMMap64+ Engine
+            - **Full 5-Command RAMMap64 Parity**: `Working Sets`, `System Cache` (**Double-Flush**: Win32 `SetSystemFileCacheSize` + NT `SystemFileCacheInformationEx (81)`), `Modified List`, `Standby All`, and `Priority 0`.
+            - **Memory Combining (`NtSetSystemInformation(130)`)**: Physical 4 KB duplicate page deduplication (`Combine RAM`) with exact page & MB savings telemetry.
+            - **One-Click Combos**: `Optimize` (Smart Deep Clean), `Boost` (Gaming Boost + DNS Flush + 0.5ms Timer + High Perf), `Kill Hang` (`NOT RESPONDING` terminator), and Smart *"Why Is My RAM Full?"* Auto-Diagnoser.
+
+            ### Process Manager, Tree & Forensics
+            - **Grouped / Flat / Collapsible Tree / Ghosts Views** with live **Per-Process CPU%**, **GPU Engine%**, **Disk I/O**, **Page Faults/s**, **RAM Delta Flash**, and **Multi-Select Batch Actions** (`Trim / EcoQoS / Freeze / Kill`).
+            - **Deep Process Inspector Drawer**: Interactive **Node-Link Process Dependency Graph Canvas**, `WinVerifyTrust` Authenticode signature check, Command-Line, Handles/GDI/USER, and searchable loaded DLLs.
+            - **PID-Reuse Protection**: `(PID, ProcessBirthMs)` verification across Kill, Rules, File Lockers, and Leak detection.
+
+            ### Startup Manager, Ghost Hunter & All Services
+            - **Unified Startup Manager**: `HKCU/HKLM/WOW64 Run`, Startup Folders, **Task Scheduler (`Logon`/`Boot` XML)**, and **MSIX/UWP Packaged Startup** with **Enable/Disable/Delete**, **Boot Impact Timeline**, **Multi-Select Batch**, and **1-Click JSON Backup & Restore**.
+            - **Ghost & Anomaly Hunter (Radar Sonar Sweep)**: Scans unsigned Temp/AppData binaries, missing files, LOLBins, **Hosts File DNS Hijack Guard**, and **Registry `RunOnce` / `Winlogon` / `IFEO` Persistence**.
+            - **All Windows Services (Native SCM)**: Color-coded status rows (`Running` / `Stopped` / `Disabled`), live per-PID Working Set, and instant Start/Stop/Restart/StartType controls.
+
+            ### Hardware, Thermals, Network & Power Tools
+            - **Live Thermal Heat-Map Aura** on PC Specs + **1-Click HTML & Markdown Health Report Exporter**.
+            - **Per-Core CPU Load & Clock Equalizer (`NtQuerySystemInformation(8)`)**, **Windows RAPL / EMI CPU Wattage**, and **Intel IGCL (`ControlLib.dll`) / AMD ADL / NVIDIA NVML** GPU telemetry.
+            - **Extended SMBIOS Physical RAM Reader** (DDR4/DDR5, Rated vs Configured MT/s, **XMP/EXPO**, Voltage mV, ECC, Rank, Part Number) + **3D RAM Stick Visualizer** + **32 MB RAM Bandwidth Benchmark**.
+            - **Storage & Cleanup**: **Animated Disk Space Rings (`C:`, `D:`, `E:`)**, **NVMe/ATA SMART Health & Temp**, **Windows Update / Delivery Optimization / WinSxS Cleaner**, **Prefetch / SysMain Analyzer**, and **Shader Cache Cleaner**.
+            - **Network & Forensics**: **1-Click TCP Killer (`SetTcpEntry`)**, **60 FPS Network Traffic Particle Flow**, **Socket Alert Guard + Throttle**, **Multi-Server ICMP Ping**, **Quick Network Reset**, **File Locker Hunter (`rstrtmgr.dll`)**, and **App Crash & Hang Event Log (`1000` / `1002`)**.
+            - **Auto-Pilot & Desktop Presence**: **Floating Always-on-Top Mini HUD Pill**, **Live Dynamic GDI RAM% System Tray Icon**, **Custom Clean Macro Builder**, **Persistent Spawn Rules**, **Scheduled Maintenance**, **Battery Wear Inspector**, **Instant `explorer.exe` Restart**, and **Portable `.ramforge.json` Preset Sync**.
+
+            ---
+
+            ## Downloads & Quick Start
+            | Asset | Description |
+            | :--- | :--- |
+            | **`RAMForge.exe`** | Single standalone Windows x64 executable (~${{ env.EXE_MB }} MB) — double-click to run. |
+            | **`${{ env.ZIP_NAME }}`** | Complete portable bundle (`RAMForge.exe`, `run.bat`, `run_admin.bat`, `README.md`, `CHANGELOG.md`). |
+            | **`SHA256SUMS.txt`** | Cryptographic SHA-256 checksums for verification. |
+
+            ### Verify Integrity (PowerShell)
             ```powershell
             Get-FileHash .\RAMForge.exe -Algorithm SHA256
             ```
             - `RAMForge.exe`: `${{ env.SHA_EXE }}`
             - `${{ env.ZIP_NAME }}`: `${{ env.SHA_ZIP }}`
+
+            Full history available in [CHANGELOG.md](https://github.com/dbaryaDD/RAMForge/blob/main/CHANGELOG.md).
           files: |
             RAMForge.exe
             ${{ env.ZIP_NAME }}
